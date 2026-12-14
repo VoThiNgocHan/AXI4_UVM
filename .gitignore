@@ -8,3 +8,6 @@ vsim.wlf
 *.vstf
 *.log
 axi_uvm_sim/
+modelsim.ini
+report.txt
+AXI_VIP_THESIS_1.pdf
