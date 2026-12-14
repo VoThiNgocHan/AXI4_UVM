@@ -9,7 +9,14 @@ class axi_scoreboard extends uvm_subscriber #(axi_seq_item);
 
   virtual function void write(axi_seq_item t);
     if (t.cmd == axi_seq_item#()::write) begin
-      expected_mem[t.awaddr] = t.wdata;
+      if (!expected_mem.exists(t.awaddr)) begin
+        expected_mem[t.awaddr] = '0;
+      end
+      for (int i = 0; i < 4; i++) begin
+        if (t.wstrb[i]) begin
+          expected_mem[t.awaddr][8*i +: 8] = t.wdata[8*i +: 8];
+        end
+      end
       `uvm_info("SCOREBOARD", $sformatf("WRITE recorded: addr=%0h data=%0h", t.awaddr, t.wdata), UVM_MEDIUM)
     end else if (t.cmd == axi_seq_item#()::read) begin
       if (expected_mem.exists(t.araddr)) begin

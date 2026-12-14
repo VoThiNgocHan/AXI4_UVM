@@ -11,14 +11,12 @@ import uvm_pkg::*;
 `include "master_monitor.sv"
 `include "master_agent.sv"
 `include "scoreboard.sv"
+`include "axi_functional_coverage.sv"
 `include "axi_env.sv"
 `include "test.sv"
 
 module tb;
   import uvm_pkg::*;
-
-  timeunit 1ns;
-  timeprecision 1ps;
 
   logic ACLK;
   axi_intf intf(.ACLK(ACLK));
@@ -71,12 +69,27 @@ module tb;
     end
   end
 
+  always @(intf.AWREADY_FORCE_LOW) begin
+    if (intf.AWREADY_FORCE_LOW) begin
+      force dut.s_axi_awready = 1'b0;
+    end else begin
+      release dut.s_axi_awready;
+    end
+  end
+
+  always @(intf.ARREADY_FORCE_LOW) begin
+    if (intf.ARREADY_FORCE_LOW) begin
+      force dut.s_axi_arready = 1'b0;
+    end else begin
+      release dut.s_axi_arready;
+    end
+  end
+
   sva_checker sva(intf);
  //bind tb.dut sva_checker checker_inst (.axi(intf));
   initial begin
     uvm_config_db#(virtual axi_intf)::set(null, "*", "vif", intf);
-    uvm_component_registry #(axi_write_read_b2b_test, "axi_write_read_b2b_test")::get();
-    run_test("axi_write_read_b2b_test");
+    run_test("test_base");
   end
 
   initial begin
@@ -88,7 +101,7 @@ module tb;
   initial begin
     $dumpfile("dump.vcd");
     $dumpvars(0, tb);
-    #2000;
-    $stop;
+    #20000;
+    $fatal(1, "Simulation timed out before the UVM test completed");
   end
 endmodule

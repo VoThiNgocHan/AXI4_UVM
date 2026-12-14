@@ -118,6 +118,7 @@ interface axi_intf #(
   logic [2:0] AWPROT;
   logic AWVALID;
   logic AWREADY;
+  bit AWREADY_FORCE_LOW = 1'b0;
   logic [DATA_WIDTH-1:0] WDATA;
   logic [STRB_WIDTH-1:0] WSTRB;
   logic WLAST;
@@ -140,6 +141,7 @@ interface axi_intf #(
   logic [2:0] ARPROT;
   logic ARVALID;
   logic ARREADY;
+  bit ARREADY_FORCE_LOW = 1'b0;
   logic [ID_WIDTH-1:0] RID;
   logic [DATA_WIDTH-1:0] RDATA;
   logic [1:0] RRESP;

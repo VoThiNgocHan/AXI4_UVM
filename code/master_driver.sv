@@ -37,15 +37,7 @@ class master_driver extends uvm_driver #(axi_seq_item);
   task drive_write(axi_seq_item item);
     `uvm_info("DRIVER", $sformatf("Starting AXI Write: addr=%0h data=%0h", item.awaddr, item.wdata), UVM_MEDIUM)
 
-    if (item.wd_stall_cycles > 0) begin
-        intf.WREADY_FORCE_LOW <= 1'b1;
-
-        `uvm_info("WD_STABLE",
-                  $sformatf("WREADY forced LOW for %0d cycles",
-                            item.wd_stall_cycles),
-                  UVM_MEDIUM)
-    end
-
+    @(negedge intf.ACLK);
     intf.AWID    <= item.awid;
     intf.AWADDR  <= item.awaddr;
     intf.AWLEN   <= item.awlen;
@@ -56,60 +48,47 @@ class master_driver extends uvm_driver #(axi_seq_item);
     intf.AWPROT  <= item.awprot;
     intf.AWVALID <= 1'b1;
 
-    while (!intf.AWREADY) begin
-      @(posedge intf.ACLK);
+    if (item.awready_stall_cycles > 0) begin
+      intf.AWREADY_FORCE_LOW <= 1'b1;
+      repeat (item.awready_stall_cycles) @(posedge intf.ACLK);
+      @(negedge intf.ACLK);
+      intf.AWREADY_FORCE_LOW <= 1'b0;
     end
 
+    do begin
+      @(posedge intf.ACLK);
+    end while (intf.AWREADY !== 1'b1);
+
+    @(negedge intf.ACLK);
     intf.AWVALID <= 1'b0;
 
-    // intf.WDATA  <= item.wdata;
-    // intf.WSTRB  <= item.wstrb;
-    // intf.WLAST  <= item.wlast;
-    // intf.WVALID <= 1'b1;
+    for (int unsigned beat = 0; beat <= item.awlen; beat++) begin
+      intf.WDATA  <= item.wdata;
+      intf.WSTRB  <= item.wstrb;
+      intf.WLAST  <= (beat == item.awlen);
+      intf.WVALID <= 1'b1;
 
-    // while (!intf.WREADY) begin
-    //   @(posedge intf.ACLK);
-    // end
-
-    // @(posedge intf.ACLK);
-    // intf.WVALID <= 1'b0;
-    // intf.WLAST  <= 1'b0;
-
-    // ----------------------------------
-    // WRITE DATA CHANNEL
-    // ----------------------------------
-
-    intf.WDATA  <= item.wdata;
-    intf.WSTRB  <= item.wstrb;
-    intf.WLAST  <= item.wlast;
-
-    intf.WVALID <= 1'b1;
-
-    // Hold WVALID and payload stable during stall
-    if (item.wd_stall_cycles > 0) begin
-        repeat (item.wd_stall_cycles)
-            @(posedge intf.ACLK);
-
+      if (beat == 0 && item.wd_stall_cycles > 0) begin
+        intf.WREADY_FORCE_LOW <= 1'b1;
+        repeat (item.wd_stall_cycles) @(posedge intf.ACLK);
+        @(negedge intf.ACLK);
         intf.WREADY_FORCE_LOW <= 1'b0;
+      end
 
-        `uvm_info("WD_STABLE",
-                  "WREADY released",
-                  UVM_MEDIUM)
-    end
-
-    // Wait for W handshake
-    while (intf.WREADY !== 1'b1) begin
+      do begin
         @(posedge intf.ACLK);
+      end while (intf.WREADY !== 1'b1);
+      @(negedge intf.ACLK);
     end
 
     intf.WVALID <= 1'b0;
     intf.WLAST  <= 1'b0;
-
     intf.BREADY <= 1'b1;
-    while (!(intf.BVALID && intf.BREADY)) begin
+    do begin
       @(posedge intf.ACLK);
-    end
+    end while (!(intf.BVALID && intf.BREADY));
     item.bresp = intf.BRESP;
+    @(negedge intf.ACLK);
     intf.BREADY <= 1'b0;
 
     `uvm_info("DRIVER", $sformatf("AW/W/B handshake complete: resp=%0d", item.bresp), UVM_MEDIUM)
@@ -118,6 +97,7 @@ class master_driver extends uvm_driver #(axi_seq_item);
   task drive_read(axi_seq_item item);
     `uvm_info("DRIVER", $sformatf("Starting AXI Read: addr=%0h", item.araddr), UVM_MEDIUM)
 
+    @(negedge intf.ACLK);
     intf.ARID    <= item.arid;
     intf.ARADDR  <= item.araddr;
     intf.ARLEN   <= item.arlen;
@@ -128,20 +108,24 @@ class master_driver extends uvm_driver #(axi_seq_item);
     intf.ARPROT  <= item.arprot;
     intf.ARVALID <= 1'b1;
 
-    while (!intf.ARREADY) begin
+    do begin
       @(posedge intf.ACLK);
-    end
+    end while (intf.ARREADY !== 1'b1);
 
-    @(posedge intf.ACLK);
+    @(negedge intf.ACLK);
     intf.ARVALID <= 1'b0;
-
     intf.RREADY <= 1'b1;
-    while (!(intf.RVALID && intf.RREADY)) begin
-      @(posedge intf.ACLK);
+
+    for (int unsigned beat = 0; beat <= item.arlen; beat++) begin
+      do begin
+        @(posedge intf.ACLK);
+      end while (!(intf.RVALID && intf.RREADY));
+      item.rdata = intf.RDATA;
+      item.rresp = intf.RRESP;
+      item.rlast = intf.RLAST;
     end
-    item.rdata = intf.RDATA;
-    item.rresp = intf.RRESP;
-    item.rlast = intf.RLAST;
+
+    @(negedge intf.ACLK);
     intf.RREADY <= 1'b0;
 
     `uvm_info("DRIVER", $sformatf("AR/R handshake complete: rdata=%0h rresp=%0d rlast=%0b", item.rdata, item.rresp, item.rlast), UVM_MEDIUM)

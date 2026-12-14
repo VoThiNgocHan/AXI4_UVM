@@ -11,6 +11,33 @@ class axi_seq_item #(
     wd_stall_cycles inside {[0:5]};
 }
 
+rand int unsigned bready_stall_cycles;
+  constraint c_default_bready_stall {
+    soft bready_stall_cycles == 0;
+  }
+
+  rand int unsigned awready_stall_cycles;
+  constraint c_default_awready_stall {
+    soft awready_stall_cycles == 0;
+  }
+
+  rand int unsigned arready_stall_cycles;
+  constraint c_default_arready_stall {
+    soft arready_stall_cycles == 0;
+  }
+
+  rand int unsigned rready_stall_cycles;
+  constraint c_default_rready_stall {
+    soft rready_stall_cycles == 0;
+  }
+
+  constraint c_response_stall_cycles {
+    bready_stall_cycles inside {[0:5]};
+    awready_stall_cycles inside {[0:5]};
+    arready_stall_cycles inside {[0:5]};
+    rready_stall_cycles inside {[0:5]};
+  }
+
   typedef axi_seq_item#(data_width, addr_width, strb_width, id_width) axi_seq_item;
   `uvm_object_param_utils(axi_seq_item)
 

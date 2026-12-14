@@ -88,7 +88,7 @@ module sva_checker #(
 
 
     // =========================================================================
-    // 3. WRITE RESPONSE CHANNEL (B) ASSERTIONS [BỔ SUNG QUAN TRỌNG]
+    // 3. WRITE RESPONSE CHANNEL (B) ASSERTIONS 
     // =========================================================================
 
     AXI_WR_HANDSHAKING_CHECK: assert property (
@@ -119,10 +119,10 @@ module sva_checker #(
 
     AXI_RA_STABLE_SIGNALS_CHECK: assert property (
         @(posedge axi.ACLK) disable iff (!axi.ARESETn)
-        (axi.ARVALID && !axi.ARREADY) |-> ($stable(axi.ARID)    && $stable(axi.ARADDR) && 
-                                           $stable(axi.ARLEN)   && $stable(axi.ARSIZE) &&
-                                           $stable(axi.ARBURST) && $stable(axi.ARLOCK) && 
-                                           $stable(axi.ARPROT)  && $stable(axi.ARVALID)) until axi.ARREADY
+        (axi.ARVALID && !axi.ARREADY) |=> (axi.ARVALID &&
+                                           $stable({axi.ARID, axi.ARADDR, axi.ARLEN, axi.ARSIZE,
+                                                    axi.ARBURST, axi.ARLOCK, axi.ARPROT}))
+                                           until_with axi.ARREADY
     ) else $error("[FAIL] time: %t | (%m) AXI_RA_STABLE_SIGNALS_CHECK: AR payload changed while waiting for ARREADY", $realtime);
 
     AXI_RA_MAX_WAIT_CHECK: assert property (
@@ -137,9 +137,9 @@ module sva_checker #(
 
     AXI_RD_STABLE_SIGNALS_CHECK: assert property (
         @(posedge axi.ACLK) disable iff (!axi.ARESETn)
-        (axi.RVALID && !axi.RREADY) |-> ($stable(axi.RID)   && $stable(axi.RDATA) && 
-                                           $stable(axi.RRESP) && $stable(axi.RLAST) &&
-                                           $stable(axi.RVALID)) until axi.RREADY
+        (axi.RVALID && !axi.RREADY) |=> (axi.RVALID &&
+                                           $stable({axi.RID, axi.RDATA, axi.RRESP, axi.RLAST}))
+                                           until_with axi.RREADY
     ) else $error("[FAIL] time: %t | (%m) AXI_RD_STABLE_SIGNALS_CHECK: Read data payload changed while waiting for RREADY", $realtime);
 
     AXI_RD_UNKNOWN_SIGNALS_CHECK: assert property (
