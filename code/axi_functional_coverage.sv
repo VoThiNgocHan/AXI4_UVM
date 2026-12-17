@@ -29,27 +29,50 @@ class axi_functional_coverage extends uvm_subscriber #(axi_seq_item);
     AWID_CP:       coverpoint awid_v   { bins id0 = {0}; bins id_mid = {[1:127]}; bins id_high = {[128:255]}; }
     AWADDR_CP:     coverpoint awaddr_v { bins low = {[0:'h0FFF]}; bins mid = {[16'h1000:16'h3FFF]}; bins high = {[16'h4000:16'hFFFF]}; }
     AWLEN_CP:      coverpoint awlen_v  { bins single = {0}; bins short_len = {[1:3]}; bins medium_len = {[4:15]}; bins long_len = {[16:255]}; }
-    AWSIZE_CP:     coverpoint awsize_v { bins supported[] = {3'b000, 3'b001, 3'b010, 3'b011, 3'b100, 3'b101}; bins reserved[] = {[6:7]}; }
+    // 32-bit data bus: only 1/2/4-byte transfers are legal. 8..128-byte sizes
+    // violate AXI_WA_SIZE_CHECK, so they are illegal, not coverage goals.
+    AWSIZE_CP:     coverpoint awsize_v {
+      bins size_1byte = {3'b000};
+      bins size_2byte = {3'b001};
+      bins size_4byte = {3'b010};
+      illegal_bins wider_than_bus = {[3'b011:3'b111]};
+    }
     AWLOCK_CP:     coverpoint awlock_v { bins normal = {0}; bins exclusive = {1}; }
     AWPROT_CP:     coverpoint awprot_v { bins secure_unpriv_uninst = {0}; bins other[] = {[1:7]}; }
     AWQOS_CP:      coverpoint awqos_v  { bins qos[] = {[0:15]}; }
     AWCACHE_CP:    coverpoint awcache_v { bins nonbufferable = {0}; bins cacheable[] = {[1:15]}; }
     AWREGION_CP:   coverpoint awregion_v { bins regions[] = {[0:15]}; }
-    AWUSER_CP:     coverpoint awuser_v { bins default_zero = {0}; bins other[] = {[1:255]}; }
+    // USER has no meaning defined by AXI, so covering all 255 values proves nothing:
+    // cover the default, both halves of the range, and all ones.
+    AWUSER_CP:     coverpoint awuser_v { bins default_zero = {0}; bins low = {[1:127]}; bins high = {[128:254]}; bins all_ones = {255}; }
 
-    WDATA_CP:      coverpoint wdata_v { bins zero = {0}; bins all_ones = {32'hFFFF_FFFF}; bins mixed = default; }
-    WSTRB_CP:      coverpoint wstrb_v { bins none = {0}; bins lower[] = {4'b0001,4'b0010,4'b0011}; bins upper[] = {4'b1100,4'b1000,4'b0100}; bins full = {4'b1111}; bins other[] = {[1:15]}; }
+    // 'default' bins are excluded from coverage, so "mixed" must be a real range
+    WDATA_CP:      coverpoint wdata_v { bins zero = {0}; bins all_ones = {32'hFFFF_FFFF}; bins mixed = {[1:32'hFFFF_FFFE]}; }
+    // Each of the 16 strobe values is in exactly one bin
+    WSTRB_CP:      coverpoint wstrb_v { bins none = {0}; bins lower[] = {4'b0001,4'b0010,4'b0011}; bins upper[] = {4'b1100,4'b1000,4'b0100}; bins full = {4'b1111};
+                                        bins other[] = {4'b0101,4'b0110,4'b0111,4'b1001,4'b1010,4'b1011,4'b1101,4'b1110}; }
     WLAST_CP:      coverpoint wlast_v { bins not_last = {0}; bins last = {1}; }
-    WUSER_CP:      coverpoint wuser_v { bins default_zero = {0}; bins other[] = {[1:255]}; }
+    WUSER_CP:      coverpoint wuser_v { bins default_zero = {0}; bins low = {[1:127]}; bins high = {[128:254]}; bins all_ones = {255}; }
 
     BID_CP:        coverpoint bid_v { bins id0 = {0}; bins id_mid = {[1:127]}; bins id_high = {[128:255]}; }
-    BRESP_CP:      coverpoint bresp_v { bins ok = {0}; bins excl_ok = {1}; bins slv_error = {2}; bins dec_error = {3}; }
-    BUSER_CP:      coverpoint buser_v { bins default_zero = {0}; bins other[] = {[1:255]}; }
+    // axi_ram hardwires BRESP = OKAY: EXOKAY(1), SLVERR(2), DECERR(3) never occur
+    BRESP_CP:      coverpoint bresp_v {
+      bins ok = {0};
+      ignore_bins unsupported_responses = {1, 2, 3};
+    }
+    // axi_ram has no BUSER port: the interface ties it to 0. Non-zero values can
+    // only be covered with a slave that drives BUSER.
+    BUSER_CP:      coverpoint buser_v { bins default_zero = {0}; }
 
     ARID_CP:       coverpoint arid_v { bins id0 = {0}; bins id_mid = {[1:127]}; bins id_high = {[128:255]}; }
     ARADDR_CP:     coverpoint araddr_v { bins low = {[0:'h0FFF]}; bins mid = {[16'h1000:16'h3FFF]}; bins high = {[16'h4000:16'hFFFF]}; }
     ARLEN_CP:      coverpoint arlen_v { bins single = {0}; bins short_len = {[1:3]}; bins medium_len = {[4:15]}; bins long_len = {[16:255]}; }
-    ARSIZE_CP:     coverpoint arsize_v { bins supported[] = {3'b000, 3'b001, 3'b010, 3'b011, 3'b100, 3'b101}; bins reserved[] = {[6:7]}; }
+    ARSIZE_CP:     coverpoint arsize_v {
+      bins size_1byte = {3'b000};
+      bins size_2byte = {3'b001};
+      bins size_4byte = {3'b010};
+      illegal_bins wider_than_bus = {[3'b011:3'b111]};
+    }
     ARLOCK_CP:     coverpoint arlock_v { bins normal = {0}; bins exclusive = {1}; }
     ARPROT_CP:     coverpoint arprot_v { bins secure_unpriv_uninst = {0}; bins other[] = {[1:7]}; }
     ARQOS_CP:      coverpoint arqos_v { bins qos[] = {[0:15]}; }
@@ -57,15 +80,22 @@ class axi_functional_coverage extends uvm_subscriber #(axi_seq_item);
     ARREADY_CP:    coverpoint arready_v { bins low = {0}; bins high = {1}; }
     ARCACHE_CP:    coverpoint arcache_v { bins nonbufferable = {0}; bins cacheable[] = {[1:15]}; }
     ARREGION_CP:   coverpoint arregion_v { bins regions[] = {[0:15]}; }
-    ARUSER_CP:     coverpoint aruser_v { bins default_zero = {0}; bins other[] = {[1:255]}; }
+    ARUSER_CP:     coverpoint aruser_v { bins default_zero = {0}; bins low = {[1:127]}; bins high = {[128:254]}; bins all_ones = {255}; }
 
     RID_CP:        coverpoint rid_v { bins id0 = {0}; bins id_mid = {[1:127]}; bins id_high = {[128:255]}; }
-    RDATA_CP:      coverpoint rdata_v { bins zero = {0}; bins all_ones = {32'hFFFF_FFFF}; bins mixed = default; }
-    RRESP_CP:      coverpoint rresp_v { bins ok = {0}; bins excl_ok = {1}; bins slv_error = {2}; bins dec_error = {3}; }
+    RDATA_CP:      coverpoint rdata_v { bins zero = {0}; bins all_ones = {32'hFFFF_FFFF}; bins mixed = {[1:32'hFFFF_FFFE]}; }
+    // axi_ram hardwires RRESP = OKAY: EXOKAY(1), SLVERR(2), DECERR(3) never occur
+    RRESP_CP:      coverpoint rresp_v {
+      bins ok = {0};
+      ignore_bins unsupported_responses = {1, 2, 3};
+    }
     RLAST_CP:      coverpoint rlast_v { bins not_last = {0}; bins last = {1}; }
     RVALID_CP:     coverpoint rvalid_v { bins low = {0}; bins high = {1}; }
     RREADY_CP:     coverpoint rready_v { bins low = {0}; bins high = {1}; }
-    RUSER_CP:      coverpoint ruser_v { bins default_zero = {0}; bins other[] = {[1:255]}; }
+    // axi_ram has no RUSER port: the interface ties it to 0 (same as BUSER_CP)
+    RUSER_CP:      coverpoint ruser_v { bins default_zero = {0}; }
+    // AXI4 has no read strobe: the valid read bytes follow from ARADDR/ARSIZE.
+    // Kept because the vplan lists it; it records that no strobe is present.
     RSTRB_CP:      coverpoint rstrb_v { bins not_present = {0}; }
     AWVALID_CP:    coverpoint awvalid_v { bins low = {0}; bins high = {1}; }
     AWREADY_CP:    coverpoint awready_v { bins low = {0}; bins high = {1}; }
@@ -99,11 +129,17 @@ class axi_functional_coverage extends uvm_subscriber #(axi_seq_item);
 
     AWID_X_AWADDR: cross AWID_CP, AWADDR_CP;
     ARID_X_ARADDR: cross ARID_CP, ARADDR_CP;
-    AWLEN_X_AWSIZE_X_AWBURST: cross AWLEN_CP, AWSIZE_CP, AWBURST_CP;
+    AWLEN_X_AWSIZE_X_AWBURST: cross AWLEN_CP, AWSIZE_CP, AWBURST_CP {
+      // AWSIZE 3..7 are illegal_bins in AWSIZE_CP, so they are already excluded here
+      // WRAP burst length must be 2, 4, 8 or 16 transfers
+      ignore_bins wrap_illegal_len = binsof(AWBURST_CP.wrap) &&
+                                     (binsof(AWLEN_CP.single) || binsof(AWLEN_CP.long_len));
+    }
     ARLEN_X_ARSIZE_X_ARBURST: cross ARLEN_CP, ARSIZE_CP, ARBURST_CP;
     WDATA_X_WSTRB: cross WDATA_CP, WSTRB_CP;
     RDATA_X_RSTRB: cross RDATA_CP, RSTRB_CP;
     BID_X_BRESP: cross BID_CP, BRESP_CP;
+    //Cross coverage between read response id and read data
     RID_X_RDATA: cross RID_CP, RDATA_CP;
     RID_X_RRESP: cross RID_CP, RRESP_CP;
     ARBURST_X_ARLEN_X_ARSIZE: cross ARBURST_CP, ARLEN_CP, ARSIZE_CP;
@@ -111,6 +147,7 @@ class axi_functional_coverage extends uvm_subscriber #(axi_seq_item);
     AWADDR_X_WDATA: cross AWADDR_CP, WDATA_CP;
     ARADDR_X_RDATA: cross ARADDR_CP, RDATA_CP;
     TRANSFER_X_BURST: cross TRANSFER_TYPE_CP, BURST_TYPE_CP;
+    // Non-OKAY responses are ignore_bins in BRESP_CP, so they are excluded here too
     AWADDR_X_WDATA_X_BRESP: cross AWADDR_CP, WDATA_CP, BRESP_CP;
     AWADDR_X_AWVALID_X_AWREADY: cross AWADDR_CP, AWVALID_CP, AWREADY_CP;
     WDATA_X_WVALID_X_WREADY: cross WDATA_CP, WVALID_CP, WREADY_CP;
@@ -174,6 +211,17 @@ class axi_functional_coverage extends uvm_subscriber #(axi_seq_item);
         arprot_v = intf.ARPROT;
         bresp_v = intf.BRESP;
         rresp_v = intf.RRESP;
+        // These were never assigned before, so they stayed X and hit no bin
+        awqos_v = intf.AWQOS;
+        arqos_v = intf.ARQOS;
+        awregion_v = intf.AWREGION;
+        arregion_v = intf.ARREGION;
+        awuser_v = intf.AWUSER;
+        wuser_v = intf.WUSER;
+        aruser_v = intf.ARUSER;
+        buser_v = intf.BUSER;
+        ruser_v = intf.RUSER;
+        rstrb_v = '0;  // no RSTRB signal in AXI4
 
         if (intf.AWVALID && !intf.AWREADY) aw_stall_seen = 1;
         if (intf.ARVALID && !intf.ARREADY) ar_stall_seen = 1;
@@ -212,6 +260,16 @@ class axi_functional_coverage extends uvm_subscriber #(axi_seq_item);
     rdata_v = t.rdata;
     rresp_v = t.rresp;
     rlast_v = t.rlast;
+    awqos_v = t.awqos;
+    awregion_v = t.awregion;
+    awuser_v = t.awuser;
+    wuser_v = t.wuser;
+    buser_v = t.buser;
+    arqos_v = t.arqos;
+    arregion_v = t.arregion;
+    aruser_v = t.aruser;
+    ruser_v = t.ruser;
+    rstrb_v = '0;
     transfer_type_v = ((t.awready_stall_cycles || t.arready_stall_cycles ||
                         t.wd_stall_cycles || t.bready_stall_cycles ||
                         t.rready_stall_cycles) != 0);

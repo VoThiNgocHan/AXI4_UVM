@@ -46,6 +46,9 @@ class master_driver extends uvm_driver #(axi_seq_item);
     intf.AWLOCK  <= item.awlock;
     intf.AWCACHE <= item.awcache;
     intf.AWPROT  <= item.awprot;
+    intf.AWQOS    <= item.awqos;
+    intf.AWREGION <= item.awregion;
+    intf.AWUSER   <= item.awuser;
     intf.AWVALID <= 1'b1;
 
     if (item.awready_stall_cycles > 0) begin
@@ -62,9 +65,20 @@ class master_driver extends uvm_driver #(axi_seq_item);
     @(negedge intf.ACLK);
     intf.AWVALID <= 1'b0;
 
+    // Master-side delay: put the data on the bus but hold WVALID LOW. The slave
+    // has already raised WREADY, so this gives WVALID=0 / WREADY=1 cycles.
+    if (item.wvalid_delay_cycles > 0) begin
+      intf.WDATA <= item.wdata;
+      intf.WSTRB <= item.wstrb;
+      intf.WUSER <= item.wuser;
+      repeat (item.wvalid_delay_cycles) @(posedge intf.ACLK);
+      @(negedge intf.ACLK);
+    end
+
     for (int unsigned beat = 0; beat <= item.awlen; beat++) begin
       intf.WDATA  <= item.wdata;
       intf.WSTRB  <= item.wstrb;
+      intf.WUSER  <= item.wuser;
       intf.WLAST  <= (beat == item.awlen);
       intf.WVALID <= 1'b1;
 
@@ -83,6 +97,15 @@ class master_driver extends uvm_driver #(axi_seq_item);
 
     intf.WVALID <= 1'b0;
     intf.WLAST  <= 1'b0;
+
+    // Hold BREADY low for N cycles after BVALID rises (B channel backpressure)
+    if (item.bready_stall_cycles > 0) begin
+      do begin
+        @(posedge intf.ACLK);
+      end while (intf.BVALID !== 1'b1);
+      repeat (item.bready_stall_cycles) @(posedge intf.ACLK);
+      @(negedge intf.ACLK);
+    end
     intf.BREADY <= 1'b1;
     do begin
       @(posedge intf.ACLK);
@@ -106,7 +129,17 @@ class master_driver extends uvm_driver #(axi_seq_item);
     intf.ARLOCK  <= item.arlock;
     intf.ARCACHE <= item.arcache;
     intf.ARPROT  <= item.arprot;
+    intf.ARQOS    <= item.arqos;
+    intf.ARREGION <= item.arregion;
+    intf.ARUSER   <= item.aruser;
     intf.ARVALID <= 1'b1;
+
+    if (item.arready_stall_cycles > 0) begin
+      intf.ARREADY_FORCE_LOW <= 1'b1;
+      repeat (item.arready_stall_cycles) @(posedge intf.ACLK);
+      @(negedge intf.ACLK);
+      intf.ARREADY_FORCE_LOW <= 1'b0;
+    end
 
     do begin
       @(posedge intf.ACLK);
@@ -114,6 +147,15 @@ class master_driver extends uvm_driver #(axi_seq_item);
 
     @(negedge intf.ACLK);
     intf.ARVALID <= 1'b0;
+
+    // Hold RREADY low for N cycles after RVALID rises (R channel backpressure)
+    if (item.rready_stall_cycles > 0) begin
+      do begin
+        @(posedge intf.ACLK);
+      end while (intf.RVALID !== 1'b1);
+      repeat (item.rready_stall_cycles) @(posedge intf.ACLK);
+      @(negedge intf.ACLK);
+    end
     intf.RREADY <= 1'b1;
 
     for (int unsigned beat = 0; beat <= item.arlen; beat++) begin
@@ -138,6 +180,9 @@ class master_driver extends uvm_driver #(axi_seq_item);
     intf.BREADY  <= 1'b0;
     intf.ARVALID <= 1'b0;
     intf.RREADY  <= 1'b0;
+    // Sideband signals are optional: drive their AXI default (0) until used
+    intf.AWQOS <= '0;  intf.AWREGION <= '0;  intf.AWUSER <= '0;  intf.WUSER <= '0;
+    intf.ARQOS <= '0;  intf.ARREGION <= '0;  intf.ARUSER <= '0;
 
     repeat (5) @(posedge intf.ACLK);
     @(negedge intf.ACLK);

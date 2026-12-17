@@ -34,6 +34,9 @@ class master_monitor extends uvm_monitor;
         write_item.awlen = intf.AWLEN;
         write_item.awsize = intf.AWSIZE;
         write_item.awburst = intf.AWBURST;
+        write_item.awqos = intf.AWQOS;
+        write_item.awregion = intf.AWREGION;
+        write_item.awuser = intf.AWUSER;
         `uvm_info("MONITOR", $sformatf("AW handshake observed: ID=%0d ADDR=%0h LEN=%0d SIZE=%0d BURST=%0d", write_item.awid, write_item.awaddr, write_item.awlen, write_item.awsize, write_item.awburst), UVM_MEDIUM)
       end
 
@@ -41,12 +44,14 @@ class master_monitor extends uvm_monitor;
         write_item.wdata = intf.WDATA;
         write_item.wstrb = intf.WSTRB;
         write_item.wlast = intf.WLAST;
+        write_item.wuser = intf.WUSER;
         write_item.bresp = 2'b00;
         `uvm_info("MONITOR", $sformatf("W handshake observed: data=%0h strb=%0h last=%0b", write_item.wdata, write_item.wstrb, write_item.wlast), UVM_MEDIUM)
       end
 
       if (intf.ARESETn && intf.BVALID && intf.BREADY && write_item != null) begin
         write_item.bresp = intf.BRESP;
+        write_item.buser = intf.BUSER;
         monitor_port.write(write_item);
         `uvm_info("MONITOR", $sformatf("B response observed: addr=%0h resp=%0d", write_item.awaddr, write_item.bresp), UVM_MEDIUM)
         write_item = null;
@@ -60,6 +65,9 @@ class master_monitor extends uvm_monitor;
         read_item.arlen = intf.ARLEN;
         read_item.arsize = intf.ARSIZE;
         read_item.arburst = intf.ARBURST;
+        read_item.arqos = intf.ARQOS;
+        read_item.arregion = intf.ARREGION;
+        read_item.aruser = intf.ARUSER;
         `uvm_info("MONITOR", $sformatf("AR handshake observed: ID=%0d ADDR=%0h LEN=%0d SIZE=%0d BURST=%0d", read_item.arid, read_item.araddr, read_item.arlen, read_item.arsize, read_item.arburst), UVM_MEDIUM)
       end
 
@@ -67,6 +75,7 @@ class master_monitor extends uvm_monitor;
         read_item.rdata = intf.RDATA;
         read_item.rresp = intf.RRESP;
         read_item.rlast = intf.RLAST;
+        read_item.ruser = intf.RUSER;
         `uvm_info("MONITOR", $sformatf("R data observed: addr=%0h data=%0h resp=%0d last=%0b", read_item.araddr, read_item.rdata, read_item.rresp, read_item.rlast), UVM_MEDIUM)
 
         if (read_item.rlast) begin

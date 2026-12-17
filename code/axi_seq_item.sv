@@ -31,6 +31,14 @@ rand int unsigned bready_stall_cycles;
     soft rready_stall_cycles == 0;
   }
 
+  // Cycles the master waits before raising WVALID after the AW handshake.
+  // Lets the slave's WREADY be seen HIGH while WVALID is still LOW.
+  rand int unsigned wvalid_delay_cycles;
+  constraint c_wvalid_delay {
+    soft wvalid_delay_cycles == 0;
+    wvalid_delay_cycles inside {[0:5]};
+  }
+
   constraint c_response_stall_cycles {
     bready_stall_cycles inside {[0:5]};
     awready_stall_cycles inside {[0:5]};
@@ -75,6 +83,16 @@ rand int unsigned bready_stall_cycles;
   logic [1:0] rresp;
   logic rlast;
 
+  // Optional AXI4 sideband signals; AXI defaults are 0 when unused
+  rand logic [3:0] awqos, awregion, arqos, arregion;
+  rand logic [7:0] awuser, wuser, aruser;
+  logic [7:0] buser, ruser;
+
+  constraint c_sideband_default {
+    soft awqos == 0;  soft awregion == 0;  soft awuser == 0;  soft wuser == 0;
+    soft arqos == 0;  soft arregion == 0;  soft aruser == 0;
+  }
+
   constraint c_len {
     awlen inside {[0:255]};
     arlen inside {[0:255]};
@@ -85,9 +103,10 @@ rand int unsigned bready_stall_cycles;
     arburst inside {2'b00, 2'b01, 2'b10};
   }
 
+  // AxSIZE must not exceed the data bus width (AXI_WA_SIZE_CHECK)
   constraint c_size {
-    awsize inside {3'b000, 3'b001, 3'b010, 3'b011, 3'b100, 3'b101};
-    arsize inside {3'b000, 3'b001, 3'b010, 3'b011, 3'b100, 3'b101};
+    awsize inside {[0:$clog2(strb_width)]};
+    arsize inside {[0:$clog2(strb_width)]};
   }
 
   function new(string name = "axi_seq_item");
